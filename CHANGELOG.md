@@ -16,6 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   default scoped to that type, between the global `PSDependOptions` default
   and a value set directly on a Dependency. Warns when a per-type block names
   a `DependencyType` no Dependency in the file uses. (#42)
+- `Add-PSDepend` appends a dependency to a DependencyFile, creating
+  `requirements.psd1` if none exists. It parses the target file with the
+  PowerShell AST and splices the new entry in as text, leaving every other
+  entry and any comments untouched. By default it re-runs
+  `Update-PSDependLock` afterward, rolling back the edit if resolution
+  fails; `-NoLock` opts out. `-Force` overwrites an existing entry for the
+  same Name, replacing it entirely.
 
 ## [0.7.0-beta1] - 2026-10-07
 
