@@ -171,13 +171,35 @@ Describe 'Add-PSDepend entry format' {
         $entry.Parameters.NestedEmpty[0].Count | Should -Be 0
     }
 
+    It 'Escapes a Unicode smart-quote value so it round-trips instead of breaking the literal' {
+        $dir = Initialize-AddProject -Name 'smart-quote-roundtrip'
+        $value = "O$([char]0x2019)Neil"
+
+        $file = Add-PSDepend -Path $dir -Name Pester -Target $value -NoLock -PassThru
+        $entry = (Import-PowerShellDataFile -LiteralPath $file).Pester
+
+        $entry.Target | Should -BeExactly $value
+    }
+
+    It 'Escapes a Unicode smart-quote delimiter so it cannot splice in an extra field' {
+        $dir = Initialize-AddProject -Name 'smart-quote-injection'
+        $sq = [char]0x2019
+        $malicious = "a$sq ; Name = ${sq}OtherPackage"
+
+        $file = Add-PSDepend -Path $dir -Name Pester -Target $malicious -NoLock -PassThru
+        $entry = (Import-PowerShellDataFile -LiteralPath $file).Pester
+
+        $entry.Target | Should -BeExactly $malicious
+        $entry.Keys | Should -Not -Contain 'Name'
+    }
+
     It 'Rejects invalid generated syntax without changing an existing file' {
         $original = "@{`n    Existing = 'latest'`n}`n"
         $dir = Initialize-AddProject -Name 'invalid-generated' -Body $original
         $target = Join-Path $dir 'requirements.psd1'
-        $value = "O$([char]0x2019)Neil"
+        Mock -ModuleName PSDepend ConvertTo-PSDependQuotedString -MockWith { $Value }
 
-        { Add-PSDepend -Path $target -Name Pester -Target $value -NoLock } |
+        { Add-PSDepend -Path $target -Name Pester -Target "a'b" -NoLock } |
             Should -Throw -ExpectedMessage '*Generated DependencyFile*syntax error*'
 
         [System.IO.File]::ReadAllText($target) | Should -BeExactly $original
@@ -186,9 +208,9 @@ Describe 'Add-PSDepend entry format' {
     It 'Does not create a file when generated syntax is invalid' {
         $dir = Initialize-AddProject -Name 'invalid-generated-new'
         $target = Join-Path $dir 'requirements.psd1'
-        $value = "O$([char]0x2019)Neil"
+        Mock -ModuleName PSDepend ConvertTo-PSDependQuotedString -MockWith { $Value }
 
-        { Add-PSDepend -Path $target -Name Pester -Target $value -NoLock } |
+        { Add-PSDepend -Path $target -Name Pester -Target "a'b" -NoLock } |
             Should -Throw -ExpectedMessage '*Generated DependencyFile*syntax error*'
 
         Test-Path -LiteralPath $target | Should -BeFalse

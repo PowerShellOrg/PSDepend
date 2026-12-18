@@ -269,7 +269,7 @@ function Add-PSDepend {
         $UseTerseForm = -not $HasExtraFields -and $EffectiveType -eq 'PSGalleryModule'
 
         if ($UseTerseForm) {
-            $EntryKeyValueText = "'$($Name -replace "'", "''")' = '$($Version -replace "'", "''")'"
+            $EntryKeyValueText = "'$(ConvertTo-PSDependQuotedString -Value $Name)' = '$(ConvertTo-PSDependQuotedString -Value $Version)'"
         }
         else {
             $Fields = [ordered]@{
@@ -289,7 +289,7 @@ function Add-PSDepend {
             $FieldLines = foreach ($FieldName in $Fields.Keys) {
                 "        $FieldName = $(ConvertTo-PSDependLiteral -Value $Fields[$FieldName] -IndentLevel 2 -NewlineStyle $NewlineStyle)"
             }
-            $EntryKeyValueText = "'$($Name -replace "'", "''")' = @{$NewlineStyle$($FieldLines -join $NewlineStyle)${NewlineStyle}    }"
+            $EntryKeyValueText = "'$(ConvertTo-PSDependQuotedString -Value $Name)' = @{$NewlineStyle$($FieldLines -join $NewlineStyle)${NewlineStyle}    }"
         }
 
         $tokens = $null

@@ -43,13 +43,13 @@ function ConvertTo-PSDependLiteral {
         $ChildIndent = '    ' * ($IndentLevel + 1)
         $ClosingIndent = '    ' * $IndentLevel
         $Entries = foreach ($Key in $Value.Keys) {
-            $QuotedKey = "'$($Key.ToString() -replace "'", "''")'"
+            $QuotedKey = "'$(ConvertTo-PSDependQuotedString -Value $Key.ToString())'"
             "$ChildIndent$QuotedKey = $(ConvertTo-PSDependLiteral -Value $Value[$Key] -IndentLevel ($IndentLevel + 1) -NewlineStyle $NewlineStyle)"
         }
         return "@{$NewlineStyle$($Entries -join $NewlineStyle)$NewlineStyle$ClosingIndent}"
     }
     if ($Value -is [string]) {
-        return "'$($Value -replace "'", "''")'"
+        return "'$(ConvertTo-PSDependQuotedString -Value $Value)'"
     }
     if ($Value -is [int] -or $Value -is [long] -or $Value -is [double]) {
         return "$Value"
@@ -66,5 +66,5 @@ function ConvertTo-PSDependLiteral {
         }
         return "@($($Items -join ', '))"
     }
-    return "'$($Value.ToString() -replace "'", "''")'"
+    return "'$(ConvertTo-PSDependQuotedString -Value $Value.ToString())'"
 }
