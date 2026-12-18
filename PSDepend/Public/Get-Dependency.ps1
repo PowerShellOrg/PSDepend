@@ -294,6 +294,7 @@ function Get-Dependency {
                     DependsOn       = Resolve-DependencyOption -Name DependsOn -DependencyType $SplitDependencyType
                     PreScripts      = Resolve-DependencyOption -Name PreScripts -DependencyType $SplitDependencyType
                     PostScripts     = Resolve-DependencyOption -Name PostScripts -DependencyType $SplitDependencyType
+                    Credential      = Resolve-Credential -Name (Resolve-DependencyOption -Name Credential -DependencyType $SplitDependencyType)
                     PSDependOptions = $PSDependOptions
                     Raw             = $null
                 }
@@ -421,7 +422,11 @@ function Get-Dependency {
                     Parameters      = Resolve-DependencyOption -Name Parameters -DependencyType $DependencyType -Prefer $DependencyHash.Parameters
                     Source          = Resolve-DependencyOption -Name Source -DependencyType $DependencyType -Prefer $DependencyHash.Source
                     Target          = Resolve-DependencyOption -Name Target -DependencyType $DependencyType -Prefer $DependencyHash.Target
-                    AddToPath       = Resolve-DependencyOption -Name AddToPath -DependencyType $DependencyType -Prefer $DependencyHash.AddToPath
+                    AddToPath       = if ($DependencyHash -is [System.Collections.IDictionary] -and $DependencyHash.Contains('AddToPath')) {
+                        $DependencyHash.AddToPath
+                    } else {
+                        Resolve-DependencyOption -Name AddToPath -DependencyType $DependencyType -Prefer $DependencyHash.AddToPath
+                    }
                     Tags            = Resolve-DependencyOption -Name Tags -DependencyType $DependencyType -Prefer $DependencyHash.Tags
                     DependsOn       = Resolve-DependencyOption -Name DependsOn -DependencyType $DependencyType -Prefer $DependencyHash.DependsOn
                     PreScripts      = Resolve-DependencyOption -Name PreScripts -DependencyType $DependencyType -Prefer $DependencyHash.PreScripts
