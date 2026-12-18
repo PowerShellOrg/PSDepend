@@ -287,9 +287,9 @@ function Add-PSDepend {
             if ($PSBoundParameters.ContainsKey('Parameters')) { $Fields.Parameters = $Parameters }
 
             $FieldLines = foreach ($FieldName in $Fields.Keys) {
-                "        $FieldName = $(ConvertTo-PSDependLiteral -Value $Fields[$FieldName] -IndentLevel 2)"
+                "        $FieldName = $(ConvertTo-PSDependLiteral -Value $Fields[$FieldName] -IndentLevel 2 -NewlineStyle $NewlineStyle)"
             }
-            $EntryKeyValueText = "'$($Name -replace "'", "''")' = @{`r`n$($FieldLines -join "`r`n")`r`n    }"
+            $EntryKeyValueText = "'$($Name -replace "'", "''")' = @{$NewlineStyle$($FieldLines -join $NewlineStyle)${NewlineStyle}    }"
         }
 
         $tokens = $null
@@ -304,8 +304,6 @@ function Add-PSDepend {
             throw "DependencyFile '$DependencyFile' must contain a single hashtable literal (@{ ... }) at the top level"
         }
 
-        $EntryKeyValueText = $EntryKeyValueText -replace "`r`n", $NewlineStyle
-
         if ($ExistingKey) {
             $Match = $HashtableAst.KeyValuePairs | Where-Object { $_.Item1.Value -ieq $Name } | Select-Object -First 1
             $NewText = $FileText.Substring(0, $Match.Item1.Extent.StartOffset) + $EntryKeyValueText + $FileText.Substring($Match.Item2.Extent.EndOffset)
@@ -316,6 +314,11 @@ function Add-PSDepend {
             $After = $FileText.Substring($InsertPos)
             $Separator = if ($Before.Length -eq 0 -or $Before.EndsWith($NewlineStyle)) { '' } else { $NewlineStyle }
             $NewText = $Before + $Separator + "    $EntryKeyValueText" + $NewlineStyle + $After
+        }
+
+        $null = [System.Management.Automation.Language.Parser]::ParseInput($NewText, [ref]$tokens, [ref]$parseErrors)
+        if ($parseErrors) {
+            throw "Generated DependencyFile '$DependencyFile' has a syntax error and cannot be written: $($parseErrors[0].Message)"
         }
 
         if (-not $PSCmdlet.ShouldProcess($DependencyFile, "Add dependency '$Name'")) {

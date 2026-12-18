@@ -139,6 +139,60 @@ Describe 'Add-PSDepend entry format' {
         [System.Management.Automation.Language.Parser]::ParseInput($content, [ref]$tokens, [ref]$errors) | Out-Null
         $errors | Should -BeNullOrEmpty
     }
+
+    It 'Round-trips empty, singleton, and nested parameter arrays' {
+        $dir = Initialize-AddProject -Name 'nested-arrays'
+        $parameters = @{
+            Empty = @()
+            Single = @('one')
+            Matrix = @(@(1, 2), @(3, 4))
+            NestedSingle = ,(,1)
+            NestedEmpty = ,@()
+        }
+
+        $file = Add-PSDepend -Path $dir -Name Pester -Parameters $parameters -Tags @('one') -NoLock -PassThru
+        $entry = (Import-PowerShellDataFile -LiteralPath $file).Pester
+
+        $entry.Tags.GetType().IsArray | Should -BeTrue
+        $entry.Tags.Count | Should -Be 1
+        $entry.Parameters.Empty.Count | Should -Be 0
+        $entry.Parameters.Single.GetType().IsArray | Should -BeTrue
+        $entry.Parameters.Single.Count | Should -Be 1
+        $entry.Parameters.Single[0] | Should -BeExactly 'one'
+        $entry.Parameters.Matrix.Count | Should -Be 2
+        $entry.Parameters.Matrix[0].Count | Should -Be 2
+        $entry.Parameters.Matrix[0][1] | Should -Be 2
+        $entry.Parameters.Matrix[1][0] | Should -Be 3
+        $entry.Parameters.NestedSingle.Count | Should -Be 1
+        $entry.Parameters.NestedSingle[0].GetType().IsArray | Should -BeTrue
+        $entry.Parameters.NestedSingle[0].Count | Should -Be 1
+        $entry.Parameters.NestedSingle[0][0] | Should -Be 1
+        $entry.Parameters.NestedEmpty.Count | Should -Be 1
+        $entry.Parameters.NestedEmpty[0].Count | Should -Be 0
+    }
+
+    It 'Rejects invalid generated syntax without changing an existing file' {
+        $original = "@{`n    Existing = 'latest'`n}`n"
+        $dir = Initialize-AddProject -Name 'invalid-generated' -Body $original
+        $target = Join-Path $dir 'requirements.psd1'
+        $value = "O$([char]0x2019)Neil"
+
+        { Add-PSDepend -Path $target -Name Pester -Target $value -NoLock } |
+            Should -Throw -ExpectedMessage '*Generated DependencyFile*syntax error*'
+
+        [System.IO.File]::ReadAllText($target) | Should -BeExactly $original
+    }
+
+    It 'Does not create a file when generated syntax is invalid' {
+        $dir = Initialize-AddProject -Name 'invalid-generated-new'
+        $target = Join-Path $dir 'requirements.psd1'
+        $value = "O$([char]0x2019)Neil"
+
+        { Add-PSDepend -Path $target -Name Pester -Target $value -NoLock } |
+            Should -Throw -ExpectedMessage '*Generated DependencyFile*syntax error*'
+
+        Test-Path -LiteralPath $target | Should -BeFalse
+    }
 }
 
 Describe 'Add-PSDepend DependencyType default resolution' {
@@ -262,6 +316,20 @@ Describe 'Add-PSDepend preserves existing content' {
 
         $content | Should -Not -Match "`r`n"
         $content | Should -Match "'Pester' = '5\.9\.0'`n"
+    }
+
+    It 'Preserves CRLF in values while formatting nested entries with LF' {
+        $dir = Initialize-AddProject -Name 'lf-value'
+        $target = Join-Path $dir 'requirements.psd1'
+        [System.IO.File]::WriteAllText($target, "@{`n    Pester = 'old'`n}`n", [System.Text.UTF8Encoding]::new($false))
+        $value = "first`r`nsecond"
+
+        Add-PSDepend -Path $target -Name Pester -Parameters @{ Nested = @{ Text = $value } } -Force -NoLock
+        $content = [System.IO.File]::ReadAllText($target)
+        $entry = (Import-PowerShellDataFile -LiteralPath $target).Pester
+
+        $entry.Parameters.Nested.Text | Should -BeExactly $value
+        ($content -replace [regex]::Escape($value), '') | Should -Not -Match "`r`n"
     }
 
     It 'Preserves an existing UTF-8 BOM' {

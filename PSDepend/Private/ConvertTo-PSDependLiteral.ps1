@@ -15,6 +15,9 @@ function ConvertTo-PSDependLiteral {
     Indentation depth, in 4-space units, for a nested hashtable's members and
     its closing brace.
 
+    .PARAMETER NewlineStyle
+    Newline sequence used for formatting nested hashtables.
+
     .EXAMPLE
     ConvertTo-PSDependLiteral -Value @{ SkipPublisherCheck = $true }
 
@@ -25,7 +28,9 @@ function ConvertTo-PSDependLiteral {
     param(
         $Value,
 
-        [int]$IndentLevel = 2
+        [int]$IndentLevel = 2,
+
+        [string]$NewlineStyle = "`r`n"
     )
 
     if ($null -eq $Value) {
@@ -39,9 +44,9 @@ function ConvertTo-PSDependLiteral {
         $ClosingIndent = '    ' * $IndentLevel
         $Entries = foreach ($Key in $Value.Keys) {
             $QuotedKey = "'$($Key.ToString() -replace "'", "''")'"
-            "$ChildIndent$QuotedKey = $(ConvertTo-PSDependLiteral -Value $Value[$Key] -IndentLevel ($IndentLevel + 1))"
+            "$ChildIndent$QuotedKey = $(ConvertTo-PSDependLiteral -Value $Value[$Key] -IndentLevel ($IndentLevel + 1) -NewlineStyle $NewlineStyle)"
         }
-        return "@{`r`n$($Entries -join "`r`n")`r`n$ClosingIndent}"
+        return "@{$NewlineStyle$($Entries -join $NewlineStyle)$NewlineStyle$ClosingIndent}"
     }
     if ($Value -is [string]) {
         return "'$($Value -replace "'", "''")'"
@@ -50,11 +55,16 @@ function ConvertTo-PSDependLiteral {
         return "$Value"
     }
     if ($Value -is [System.Collections.IEnumerable]) {
-        $Items = @($Value | ForEach-Object { ConvertTo-PSDependLiteral -Value $_ -IndentLevel $IndentLevel })
+        $Items = @(foreach ($Item in $Value) {
+            ConvertTo-PSDependLiteral -Value $Item -IndentLevel $IndentLevel -NewlineStyle $NewlineStyle
+        })
         if ($Items.Count -eq 0) {
             return '@()'
         }
-        return ($Items -join ', ')
+        if ($Items.Count -eq 1) {
+            return ",($($Items[0]))"
+        }
+        return "@($($Items -join ', '))"
     }
     return "'$($Value.ToString() -replace "'", "''")'"
 }
