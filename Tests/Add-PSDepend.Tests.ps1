@@ -365,13 +365,13 @@ Describe 'Add-PSDepend preserves existing content' {
         , $bytes[0..2] | Should -Be @(, @(0xEF, 0xBB, 0xBF))
     }
 
-    It 'Writes brand-new DependencyFiles without a BOM' {
+    It 'Writes brand-new DependencyFiles with a UTF-8 BOM' {
         $dir = Initialize-AddProject -Name 'no-bom'
 
         $file = Add-PSDepend -Path $dir -Name psake -NoLock -PassThru
         $bytes = [System.IO.File]::ReadAllBytes($file)
 
-        , $bytes[0..2] | Should -Not -Be @(, @(0xEF, 0xBB, 0xBF))
+        , $bytes[0..2] | Should -Be @(, @(0xEF, 0xBB, 0xBF))
     }
 }
 

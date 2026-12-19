@@ -198,13 +198,14 @@ function Add-PSDepend {
 
         $DependencyFile = Resolve-PSDependFileTarget -Path $Path -Recurse $Recurse
         $FileExisted = Test-Path -LiteralPath $DependencyFile -PathType Leaf
-        $NoBomUtf8 = [System.Text.UTF8Encoding]::new($false)
+        $AssumedEncodingForNoBom = [System.Text.UTF8Encoding]::new($false)
 
         if ($FileExisted) {
             # detectEncodingFromByteOrderMarks: if the file has a BOM, CurrentEncoding
-            # reflects it; if not, it falls back to $NoBomUtf8, so round-tripping
-            # through $FileEncoding preserves the file's original encoding either way.
-            $Reader = [System.IO.StreamReader]::new($DependencyFile, $NoBomUtf8, $true)
+            # reflects it; if not, it falls back to $AssumedEncodingForNoBom, so
+            # round-tripping through $FileEncoding preserves the file's original
+            # encoding either way.
+            $Reader = [System.IO.StreamReader]::new($DependencyFile, $AssumedEncodingForNoBom, $true)
             try {
                 $OriginalFileText = $Reader.ReadToEnd()
                 $FileEncoding = $Reader.CurrentEncoding
@@ -215,7 +216,12 @@ function Add-PSDepend {
         }
         else {
             $OriginalFileText = $null
-            $FileEncoding = $NoBomUtf8
+            # A BOM-less UTF-8 non-ASCII value would round-trip fine under
+            # PowerShell Core, but Windows PowerShell 5.1 falls back to the
+            # system codepage for BOM-less files, mangling it. Writing a BOM
+            # for brand-new files keeps the DependencyFile readable from
+            # either PowerShell edition.
+            $FileEncoding = [System.Text.UTF8Encoding]::new($true)
         }
 
         if ([string]::IsNullOrWhiteSpace($OriginalFileText)) {
