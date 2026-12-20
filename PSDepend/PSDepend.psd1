@@ -111,7 +111,7 @@
             ReleaseNotes = 'https://github.com/PowerShellOrg/PSDepend/blob/main/CHANGELOG.md'
 
             # Prerelease string (e.g. 'beta1', 'rc2'). Empty string = stable release.
-            Prerelease   = 'beta1'
+            Prerelease   = 'beta2'
 
         } # End of PSData hashtable
 
